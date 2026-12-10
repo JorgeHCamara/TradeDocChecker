@@ -1,0 +1,19 @@
+# Only checker/, data/cases/, deploy/requirements.txt and frontend/ (sources) go into the image.
+
+# Secrets: never bake the API key into an image
+.env
+
+.git
+.venv
+**/__pycache__
+**/*.pyc
+.pytest_cache
+*.egg-info
+results/
+tests/
+scripts/
+data/templates/
+frontend/node_modules
+frontend/dist
+.aws-sam
+deploy/samconfig.toml

@@ -18,6 +18,8 @@ dev = ["httpx", "pytest"]
 generate = ["pillow", "playwright", "pypdfium2"]
 # Reads scanned (image-only) PDFs for the source-quote check. About 470 MB.
 ocr = ["numpy", "pypdfium2", "rapidocr-onnxruntime"]
+# Reads the API key from AWS Parameter Store when deployed (see deploy/).
+aws = ["boto3"]
 
 [build-system]
 requires = ["setuptools>=68"]

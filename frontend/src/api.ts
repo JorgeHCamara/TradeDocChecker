@@ -30,6 +30,11 @@ export interface Report {
   expected?: { description: string; checks: Record<string, Status> };
 }
 
+export interface Config {
+  access_code_required: boolean;
+  max_pdf_mb: number;
+}
+
 export interface TestCase {
   id: string;
   description: string;
@@ -51,16 +56,21 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   return response.json() as Promise<T>;
 }
 
+export const getConfig = () => request<Config>("/api/config");
+
 export const listCases = () => request<TestCase[]>("/api/cases");
 
-export const checkCase = (caseId: string) =>
-  request<Report>(`/api/cases/${caseId}/check`, { method: "POST" });
+// The access code (if the server needs one) travels in a header.
+const codeHeader = (accessCode: string): HeadersInit => (accessCode ? { "X-Access-Code": accessCode } : {});
 
-export function checkUpload(contract: File, invoice: File) {
+export const checkCase = (caseId: string, accessCode: string) =>
+  request<Report>(`/api/cases/${caseId}/check`, { method: "POST", headers: codeHeader(accessCode) });
+
+export function checkUpload(contract: File, invoice: File, accessCode: string) {
   const form = new FormData();
   form.append("contract", contract);
   form.append("invoice", invoice);
-  return request<Report>("/api/check", { method: "POST", body: form });
+  return request<Report>("/api/check", { method: "POST", body: form, headers: codeHeader(accessCode) });
 }
 
 export const casePdfUrl = (caseId: string, doc: "contract" | "invoice") =>

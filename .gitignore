@@ -14,3 +14,7 @@ results/
 # Frontend
 frontend/node_modules/
 frontend/dist/
+
+# AWS SAM build output and saved deploy answers
+.aws-sam/
+samconfig.toml

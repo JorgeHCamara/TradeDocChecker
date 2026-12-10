@@ -239,6 +239,8 @@ data/cases/INDEX.md     What each test case tests
 data/templates/         HTML layouts used to generate the test PDFs
 scripts/generate_cases.py  Generates case_003 onward (PDFs + answer keys)
 scripts/ocr_benchmark.py   Compares OCR engines on the scanned test invoices
+Dockerfile              Container image: API + built web app + test cases
+deploy/                 AWS Lambda deployment (SAM template, pinned requirements, guide)
 tests/                  Tests that run without API calls
 ```
 
@@ -293,6 +295,25 @@ Production-style (one server): build the frontend once, and the API serves it.
 cd frontend && npm install && npm run build && cd ..
 uvicorn checker.api:app                    # app and API on http://localhost:8000
 ```
+
+## Deployment
+
+The app ships as one container image (`Dockerfile`): the API, the built web app and
+the test cases, served by uvicorn on port 8080. It runs anywhere Docker runs:
+
+```bash
+docker build -t tradedocchecker .
+docker run --rm -p 8080:8080 --env-file .env tradedocchecker
+```
+
+The public demo runs it on **AWS Lambda** behind a function URL, defined in
+`deploy/template.yaml` (AWS SAM). Lambda costs nothing while idle, which suits a demo
+with a few visits a day; with steady traffic the same image would move to ECS. The
+API key is read from AWS Parameter Store, an access code protects the checks (each one
+calls a paid API), uploads are capped at 2 MB per PDF (Lambda's request limit is
+6 MB), and each check logs one JSON line (verdict, cost, time; never document contents).
+
+Step-by-step guide, costs and troubleshooting: [`deploy/README.md`](deploy/README.md).
 
 ## Eval
 

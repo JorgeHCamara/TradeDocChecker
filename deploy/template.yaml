@@ -1,0 +1,63 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  Trade Document Checker: the web app and API as one container image on AWS
+  Lambda, behind a public function URL. Setup steps: deploy/README.md.
+
+Parameters:
+  AccessCode:
+    Type: String
+    NoEcho: true
+    MinLength: 6
+    Description: Code needed to run a check in the public demo. Each check calls the paid Claude API.
+  ApiKeyParameterName:
+    Type: String
+    Default: /tradedocchecker/anthropic-api-key
+    AllowedPattern: "^/.+"
+    Description: Name of the SSM Parameter Store SecureString that holds the Anthropic API key (starts with /).
+  MaxConcurrency:
+    Type: Number
+    Default: 0
+    MinValue: 0
+    Description: Most checks that can run at once. 0 sets no limit (new accounts with a low concurrency quota may not be allowed to reserve any).
+
+Conditions:
+  LimitConcurrency: !Not [!Equals [!Ref MaxConcurrency, 0]]
+
+Resources:
+  CheckerFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      PackageType: Image
+      Architectures: [x86_64]
+      MemorySize: 2048 # OCR and two parallel API calls; more memory also means more CPU on Lambda
+      Timeout: 120 # a check takes 5-20 s; scans and cold starts take longer
+      ReservedConcurrentExecutions: !If [LimitConcurrency, !Ref MaxConcurrency, !Ref AWS::NoValue]
+      Environment:
+        Variables:
+          ANTHROPIC_API_KEY_PARAMETER: !Ref ApiKeyParameterName
+          DEMO_ACCESS_CODE: !Ref AccessCode
+          MAX_PDF_MB: "2" # a function URL request can carry at most 6 MB
+      FunctionUrlConfig:
+        AuthType: NONE # public; the access code protects the paid endpoints
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: ssm:GetParameter
+              Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${ApiKeyParameterName}
+    Metadata:
+      DockerContext: ..
+      Dockerfile: Dockerfile
+      DockerTag: latest
+
+  # Keep logs two weeks instead of forever.
+  CheckerLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${CheckerFunction}
+      RetentionInDays: 14
+
+Outputs:
+  AppUrl:
+    Description: Public URL of the app
+    Value: !GetAtt CheckerFunctionUrl.FunctionUrl

@@ -76,6 +76,11 @@ h3 { font-size: 16px; }
 .panel { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
 .panel .hint { margin: 0; }
 .field { display: flex; flex-direction: column; gap: 4px; width: 100%; max-width: 560px; font-size: 13.5px; font-weight: 600; }
+input[type="password"], input[type="text"] {
+  font: inherit; font-weight: 400; padding: 8px 10px; border-radius: 8px; width: 100%;
+  border: 1px solid var(--border); background: var(--card); color: var(--text);
+}
+.access .hint { margin-bottom: 0; }
 select {
   font: inherit; font-weight: 400; padding: 8px 10px; border-radius: 8px; width: 100%;
   border: 1px solid var(--border); background: var(--card); color: var(--text);

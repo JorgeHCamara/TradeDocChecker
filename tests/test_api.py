@@ -1,5 +1,6 @@
 """Tests for the HTTP API, using a fake Claude client (no key, no cost)."""
 
+import json
 from pathlib import Path
 
 import pytest
@@ -83,3 +84,80 @@ def test_case_pdf_is_served(api):
     response = api.get("/api/cases/case_002/invoice.pdf")
     assert response.status_code == 200
     assert response.content.startswith(b"%PDF")
+
+
+# --- Settings for a public deployment -------------------------------------------------
+
+
+def test_health_and_config(api):
+    assert api.get("/api/health").json() == {"status": "ok"}
+    assert api.get("/api/config").json() == {"access_code_required": False, "max_pdf_mb": 10}
+
+
+def test_access_code_protects_checks_only(api, monkeypatch):
+    monkeypatch.setenv("DEMO_ACCESS_CODE", "s3cret")
+    assert api.get("/api/config").json()["access_code_required"] is True
+
+    assert api.post("/api/cases/case_002/check").status_code == 401
+    assert api.post("/api/cases/case_002/check", headers={"X-Access-Code": "wrong"}).status_code == 401
+    ok = api.post("/api/cases/case_002/check", headers={"X-Access-Code": "s3cret"})
+    assert ok.status_code == 200 and ok.json()["verdict"] == "ISSUES FOUND"
+
+    # Browsing stays open: the case list and the PDFs cost nothing.
+    assert api.get("/api/cases").status_code == 200
+    assert api.get("/api/cases/case_002/invoice.pdf").status_code == 200
+
+
+def test_upload_needs_the_access_code_too(api, monkeypatch):
+    monkeypatch.setenv("DEMO_ACCESS_CODE", "s3cret")
+    files = {
+        "contract": ("contract.pdf", (CASE_002 / "contract.pdf").read_bytes(), "application/pdf"),
+        "invoice": ("invoice.pdf", (CASE_002 / "invoice.pdf").read_bytes(), "application/pdf"),
+    }
+    assert api.post("/api/check", files=files).status_code == 401
+
+
+def test_upload_size_limit_is_configurable(api, monkeypatch):
+    monkeypatch.setenv("MAX_PDF_MB", "0.01")  # about 10 KB; the test PDFs are larger
+    files = {
+        "contract": ("contract.pdf", (CASE_002 / "contract.pdf").read_bytes(), "application/pdf"),
+        "invoice": ("invoice.pdf", (CASE_002 / "invoice.pdf").read_bytes(), "application/pdf"),
+    }
+    response = api.post("/api/check", files=files)
+    assert response.status_code == 413
+    assert "0.01 MB" in response.json()["detail"]
+
+
+def test_api_key_is_read_from_parameter_store_when_not_set(monkeypatch):
+    from checker import api as api_module
+
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.setenv("ANTHROPIC_API_KEY_PARAMETER", "/tradedocchecker/anthropic-api-key")
+    asked = []
+    monkeypatch.setattr(api_module, "read_parameter", lambda name: asked.append(name) or "sk-from-ssm")
+
+    api_module.configure_api_key()
+
+    assert asked == ["/tradedocchecker/anthropic-api-key"]
+    assert api_module.os.environ["ANTHROPIC_API_KEY"] == "sk-from-ssm"
+
+
+def test_api_key_in_environment_wins(monkeypatch):
+    from checker import api as api_module
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-local")
+    monkeypatch.setenv("ANTHROPIC_API_KEY_PARAMETER", "/x")
+    monkeypatch.setattr(api_module, "read_parameter", lambda name: pytest.fail("should not read SSM"))
+
+    api_module.configure_api_key()
+
+
+def test_each_check_logs_one_line_without_document_contents(api, capsys):
+    api.post("/api/cases/case_002/check")
+
+    lines = [json.loads(l) for l in capsys.readouterr().out.splitlines() if l.startswith("{")]
+    assert len(lines) == 1
+    line = lines[0]
+    assert line["event"] == "check" and line["source"] == "case_002"
+    assert line["verdict"] == "ISSUES FOUND"
+    assert set(line) == {"event", "source", "verdict", "counts", "model", "cost_usd", "seconds", "text_method"}

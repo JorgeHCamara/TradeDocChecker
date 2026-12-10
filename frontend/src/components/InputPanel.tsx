@@ -3,13 +3,14 @@ import { casePdfUrl, listCases, type TestCase } from "../api";
 
 interface Props {
   busy: boolean;
+  maxPdfMb?: number;
   onCheckUpload: (contract: File, invoice: File) => void;
   onCheckCase: (caseId: string) => void;
 }
 
 type Mode = "upload" | "case";
 
-export function InputPanel({ busy, onCheckUpload, onCheckCase }: Props) {
+export function InputPanel({ busy, maxPdfMb, onCheckUpload, onCheckCase }: Props) {
   const [mode, setMode] = useState<Mode>("case");
   return (
     <section className="card">
@@ -24,7 +25,7 @@ export function InputPanel({ busy, onCheckUpload, onCheckCase }: Props) {
       {mode === "case" ? (
         <CasePicker busy={busy} onCheck={onCheckCase} />
       ) : (
-        <UploadForm busy={busy} onCheck={onCheckUpload} />
+        <UploadForm busy={busy} maxPdfMb={maxPdfMb} onCheck={onCheckUpload} />
       )}
     </section>
   );
@@ -74,13 +75,17 @@ function CasePicker({ busy, onCheck }: { busy: boolean; onCheck: (id: string) =>
   );
 }
 
-function UploadForm({ busy, onCheck }: { busy: boolean; onCheck: (contract: File, invoice: File) => void }) {
+function UploadForm(props: { busy: boolean; maxPdfMb?: number; onCheck: (contract: File, invoice: File) => void }) {
+  const { busy, maxPdfMb, onCheck } = props;
   const [contract, setContract] = useState<File | null>(null);
   const [invoice, setInvoice] = useState<File | null>(null);
 
   return (
     <div className="panel">
-      <p className="hint">Upload a sales contract and the commercial invoice issued under it, both as PDFs with a text layer.</p>
+      <p className="hint">
+        Upload a sales contract and the commercial invoice issued under it, as PDFs
+        {maxPdfMb ? ` of up to ${maxPdfMb} MB each` : ""}. Scanned PDFs are read with OCR.
+      </p>
       <div className="uploads">
         <FileSlot label="Sales contract" file={contract} onChange={setContract} disabled={busy} />
         <FileSlot label="Commercial invoice" file={invoice} onChange={setInvoice} disabled={busy} />
