@@ -9,8 +9,9 @@ the market the goods ship from:
     company_forms   legal-form words ignored when comparing company names
     prompt_notes    extra instructions for the extraction prompt
 
-The Brazil profile reproduces the checker's original behavior exactly (no
-extra prompt notes), so the Brazilian eval results stay comparable.
+The Brazil profile keeps the checker's original rules and adds no prompt notes,
+so the Brazilian extraction prompt is unchanged. (The schema's commodity list is
+shared and now includes the Canadian commodities.)
 """
 
 from dataclasses import dataclass

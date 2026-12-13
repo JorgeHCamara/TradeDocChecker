@@ -57,8 +57,10 @@ each trade is checked with the profile of the market the goods ship from.
 | Extra extraction rules | none | English or French; French numbers ("61 250,000"); numbers-only dates where day and month could be swapped ("05/11/2026") come back empty, so the check goes to review instead of guessing |
 | Weights and quality | independent surveyor | Canadian Grain Commission certificate final |
 
-The Brazil profile reproduces the original behavior exactly (the extraction prompt
-is unchanged, which a test asserts), so the Brazilian results below stay valid.
+For Brazil the extraction prompt is unchanged (a test asserts it) and its checks use
+the same rules as before. The one shared change is the schema's commodity list, which
+now includes the Canadian commodities, so the Brazilian eval should be re-run to
+confirm the results below still hold.
 Every case is tagged with its market and the eval scores each market separately, so
 a change made for one market that breaks the other shows up before it ships.
 
