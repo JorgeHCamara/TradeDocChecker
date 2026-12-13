@@ -1,0 +1,48 @@
+{
+  "case_id": "case_042",
+  "description": "French documents: B/L dated 3 December, after the shipment period ends on 30 November.",
+  "market": "ca",
+  "contract": {
+    "contract_number": "LGE-BLE-2026-077",
+    "contract_date": "2026-09-14",
+    "seller": "Laurentian Grain Exports Ltée",
+    "buyer": "Atlas Flour Mills S.A.",
+    "commodity": "wheat",
+    "quantity": 30000,
+    "quantity_unit": "MT",
+    "quantity_tolerance_percent": 10,
+    "unit_price": 318.5,
+    "currency": "USD",
+    "incoterm": "CFR",
+    "incoterm_place": "Casablanca",
+    "shipment_start": "2026-11-02",
+    "shipment_end": "2026-11-30"
+  },
+  "invoice": {
+    "invoice_number": "LGE-FAC-2026-0140",
+    "invoice_date": "2026-12-06",
+    "contract_reference": "LGE-BLE-2026-077",
+    "seller": "Laurentian Grain Exports Ltée",
+    "buyer": "Atlas Flour Mills S.A.",
+    "commodity": "wheat",
+    "quantity": 29800,
+    "quantity_unit": "MT",
+    "unit_price": 318.5,
+    "currency": "USD",
+    "total_amount": 9491300.0,
+    "incoterm": "CFR",
+    "incoterm_place": "Casablanca",
+    "bill_of_lading_date": "2026-12-03"
+  },
+  "checks": {
+    "seller_matches": "PASS",
+    "buyer_matches": "PASS",
+    "commodity_matches": "PASS",
+    "contract_reference_matches": "PASS",
+    "unit_price_matches": "PASS",
+    "quantity_within_tolerance": "PASS",
+    "total_is_correct": "PASS",
+    "incoterm_matches": "PASS",
+    "bl_date_within_shipment_period": "FAIL"
+  }
+}

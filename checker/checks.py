@@ -14,6 +14,7 @@ import unicodedata
 from dataclasses import dataclass
 from typing import Callable, Literal
 
+from checker.markets import BRAZIL, MarketProfile
 from checker.schemas import CHECK_NAMES, ContractExtraction, InvoiceExtraction
 
 Status = Literal["PASS", "FAIL", "REVIEW"]
@@ -32,25 +33,18 @@ class NeedsReview(Exception):
 
 # --- Normalization helpers -----------------------------------------------------
 
-# Legal-form words that don't distinguish one company from another.
-COMPANY_SUFFIXES = {
-    "ltda", "ltd", "limited", "pte", "plc", "inc", "incorporated", "llc",
-    "corp", "corporation", "co", "company",
-    "sa", "ag", "gmbh", "bv", "nv", "srl", "spa", "eireli",
-}
-
-
 def _strip_accents(text: str) -> str:
     return "".join(
         c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c)
     )
 
 
-def normalize_company(name: str) -> str:
-    """'Cerrado Verde Grãos Ltda.' and 'CERRADO VERDE GRAOS LTDA' both become 'cerrado verde graos'."""
+def normalize_company(name: str, company_forms: frozenset[str] = BRAZIL.company_forms) -> str:
+    """'Cerrado Verde Grãos Ltda.' and 'CERRADO VERDE GRAOS LTDA' both become 'cerrado verde graos'.
+    Legal-form words (Ltda, Inc., Ltée...) come from the market profile."""
     text = _strip_accents(name).lower().replace(".", "")
     words = re.sub(r"[^a-z0-9]+", " ", text).split()
-    return " ".join(w for w in words if w not in COMPANY_SUFFIXES)
+    return " ".join(w for w in words if w not in company_forms)
 
 
 def normalize_place(place: str) -> str:
@@ -65,10 +59,9 @@ def normalize_id(identifier: str) -> str:
 # --- Units ---------------------------------------------------------------------
 
 KG_PER_LB = 0.45359237
-LB_PER_BUSHEL = {"soybeans": 60, "corn": 56}  # standard bushel weights
 
 
-def metric_tons_per_unit(unit: str, commodity: str | None) -> float:
+def metric_tons_per_unit(unit: str, commodity: str | None, market: MarketProfile = BRAZIL) -> float:
     if unit == "MT":
         return 1.0
     if unit == "KG":
@@ -76,9 +69,10 @@ def metric_tons_per_unit(unit: str, commodity: str | None) -> float:
     if unit == "LB":
         return KG_PER_LB / 1000
     if unit == "BU":
-        if commodity not in LB_PER_BUSHEL:
-            raise NeedsReview(f"no bushel weight known for commodity '{commodity}'")
-        return LB_PER_BUSHEL[commodity] * KG_PER_LB / 1000
+        lb = market.lb_per_bushel(commodity)  # the market's standard bushel weight
+        if lb is None:
+            raise NeedsReview(f"no bushel weight known for commodity '{commodity}' in {market.name}")
+        return lb * KG_PER_LB / 1000
     raise NeedsReview(f"unknown unit '{unit}'")
 
 
@@ -90,32 +84,32 @@ def fmt(number: float) -> str:
 
 
 # --- The checks ------------------------------------------------------------------
-# Each takes (contract, invoice) and returns (status, message). The fields it
-# reads are listed in CHECK_INPUTS below; run_checks() handles missing and
+# Each takes (contract, invoice, market) and returns (status, message). The
+# fields it reads are listed in CHECKS below; run_checks() handles missing and
 # unverified values before any check runs.
 
 Outcome = tuple[Status, str]
 
 
-def seller_matches(c: ContractExtraction, i: InvoiceExtraction) -> Outcome:
-    if normalize_company(c.seller.value) == normalize_company(i.seller.value):
+def seller_matches(c: ContractExtraction, i: InvoiceExtraction, m: MarketProfile) -> Outcome:
+    if normalize_company(c.seller.value, m.company_forms) == normalize_company(i.seller.value, m.company_forms):
         return "PASS", c.seller.value
     return "FAIL", f"Contract seller '{c.seller.value}' but invoice seller '{i.seller.value}'"
 
 
-def buyer_matches(c: ContractExtraction, i: InvoiceExtraction) -> Outcome:
-    if normalize_company(c.buyer.value) == normalize_company(i.buyer.value):
+def buyer_matches(c: ContractExtraction, i: InvoiceExtraction, m: MarketProfile) -> Outcome:
+    if normalize_company(c.buyer.value, m.company_forms) == normalize_company(i.buyer.value, m.company_forms):
         return "PASS", c.buyer.value
     return "FAIL", f"Contract buyer '{c.buyer.value}' but invoice buyer '{i.buyer.value}'"
 
 
-def commodity_matches(c: ContractExtraction, i: InvoiceExtraction) -> Outcome:
+def commodity_matches(c: ContractExtraction, i: InvoiceExtraction, m: MarketProfile) -> Outcome:
     if c.commodity.value == i.commodity.value:
         return "PASS", c.commodity.value
     return "FAIL", f"Contract is for {c.commodity.value} but invoice is for {i.commodity.value}"
 
 
-def contract_reference_matches(c: ContractExtraction, i: InvoiceExtraction) -> Outcome:
+def contract_reference_matches(c: ContractExtraction, i: InvoiceExtraction, m: MarketProfile) -> Outcome:
     if normalize_id(c.contract_number.value) == normalize_id(i.contract_reference.value):
         return "PASS", c.contract_number.value
     return (
@@ -125,12 +119,12 @@ def contract_reference_matches(c: ContractExtraction, i: InvoiceExtraction) -> O
     )
 
 
-def unit_price_matches(c: ContractExtraction, i: InvoiceExtraction) -> Outcome:
+def unit_price_matches(c: ContractExtraction, i: InvoiceExtraction, m: MarketProfile) -> Outcome:
     if c.currency.value.upper() != i.currency.value.upper():
         return "FAIL", f"Contract currency {c.currency.value} but invoice currency {i.currency.value}"
     # Prices are per unit of quantity; compare them per metric ton.
-    c_per_mt = c.unit_price.value / metric_tons_per_unit(c.quantity_unit.value, c.commodity.value)
-    i_per_mt = i.unit_price.value / metric_tons_per_unit(i.quantity_unit.value, i.commodity.value)
+    c_per_mt = c.unit_price.value / metric_tons_per_unit(c.quantity_unit.value, c.commodity.value, m)
+    i_per_mt = i.unit_price.value / metric_tons_per_unit(i.quantity_unit.value, i.commodity.value, m)
     if abs(c_per_mt - i_per_mt) < 0.005:
         return "PASS", f"{c.currency.value} {fmt(c.unit_price.value)}/{c.quantity_unit.value}"
     return (
@@ -140,10 +134,10 @@ def unit_price_matches(c: ContractExtraction, i: InvoiceExtraction) -> Outcome:
     )
 
 
-def quantity_within_tolerance(c: ContractExtraction, i: InvoiceExtraction) -> Outcome:
+def quantity_within_tolerance(c: ContractExtraction, i: InvoiceExtraction, m: MarketProfile) -> Outcome:
     tolerance = c.quantity_tolerance_percent.value / 100
-    contract_mt = c.quantity.value * metric_tons_per_unit(c.quantity_unit.value, c.commodity.value)
-    invoice_mt = i.quantity.value * metric_tons_per_unit(i.quantity_unit.value, i.commodity.value)
+    contract_mt = c.quantity.value * metric_tons_per_unit(c.quantity_unit.value, c.commodity.value, m)
+    invoice_mt = i.quantity.value * metric_tons_per_unit(i.quantity_unit.value, i.commodity.value, m)
     low, high = contract_mt * (1 - tolerance), contract_mt * (1 + tolerance)
     margin = 1e-6 * contract_mt  # absorbs floating-point noise at the exact limit
 
@@ -161,7 +155,7 @@ def quantity_within_tolerance(c: ContractExtraction, i: InvoiceExtraction) -> Ou
     return "PASS", f"{shown} is within {allowed}"
 
 
-def total_is_correct(c: ContractExtraction, i: InvoiceExtraction) -> Outcome:
+def total_is_correct(c: ContractExtraction, i: InvoiceExtraction, m: MarketProfile) -> Outcome:
     calculated = i.quantity.value * i.unit_price.value
     if abs(calculated - i.total_amount.value) <= 0.01:
         return "PASS", f"{fmt(i.quantity.value)} × {fmt(i.unit_price.value)} = {fmt(i.total_amount.value)}"
@@ -172,7 +166,7 @@ def total_is_correct(c: ContractExtraction, i: InvoiceExtraction) -> Outcome:
     )
 
 
-def incoterm_matches(c: ContractExtraction, i: InvoiceExtraction) -> Outcome:
+def incoterm_matches(c: ContractExtraction, i: InvoiceExtraction, m: MarketProfile) -> Outcome:
     contract_term = f"{c.incoterm.value} {c.incoterm_place.value}"
     invoice_term = f"{i.incoterm.value} {i.incoterm_place.value}"
     if c.incoterm.value == i.incoterm.value and normalize_place(c.incoterm_place.value) == normalize_place(
@@ -182,7 +176,7 @@ def incoterm_matches(c: ContractExtraction, i: InvoiceExtraction) -> Outcome:
     return "FAIL", f"Contract terms '{contract_term}' but invoice terms '{invoice_term}'"
 
 
-def bl_date_within_shipment_period(c: ContractExtraction, i: InvoiceExtraction) -> Outcome:
+def bl_date_within_shipment_period(c: ContractExtraction, i: InvoiceExtraction, m: MarketProfile) -> Outcome:
     bl, start, end = i.bill_of_lading_date.value, c.shipment_start.value, c.shipment_end.value
     period = f"{start:%d %b %Y} – {end:%d %b %Y}"
     if start <= bl <= end:
@@ -192,7 +186,7 @@ def bl_date_within_shipment_period(c: ContractExtraction, i: InvoiceExtraction) 
 
 # Which fields each check reads. A missing or unverified value in any of
 # them turns the check into REVIEW instead of guessing.
-CHECKS: dict[str, tuple[Callable[[ContractExtraction, InvoiceExtraction], Outcome], list[str]]] = {
+CHECKS: dict[str, tuple[Callable[[ContractExtraction, InvoiceExtraction, MarketProfile], Outcome], list[str]]] = {
     "seller_matches": (seller_matches, ["contract.seller", "invoice.seller"]),
     "buyer_matches": (buyer_matches, ["contract.buyer", "invoice.buyer"]),
     "commodity_matches": (commodity_matches, ["contract.commodity", "invoice.commodity"]),
@@ -234,9 +228,11 @@ def run_checks(
     contract: ContractExtraction,
     invoice: InvoiceExtraction,
     unverified: set[str] = frozenset(),
+    market: MarketProfile = BRAZIL,
 ) -> list[CheckResult]:
-    """Run every check. `unverified` holds qualified field names such as
-    'invoice.quantity' whose source quote was not found in the document."""
+    """Run every check with the rules of `market`. `unverified` holds qualified
+    field names such as 'invoice.quantity' whose source quote was not found in
+    the document."""
     docs = {"contract": contract, "invoice": invoice}
 
     results = []
@@ -244,14 +240,15 @@ def run_checks(
         missing = [f for f in inputs if getattr(docs[f.split(".")[0]], f.split(".")[1]).value is None]
         suspect = [f for f in inputs if f in unverified]
         if missing:
-            results.append(CheckResult(name, "REVIEW", f"Missing: {', '.join(missing)}"))
+            # Missing, or (on Canadian documents) a date too ambiguous to read safely.
+            results.append(CheckResult(name, "REVIEW", f"Missing or unclear in the document: {', '.join(missing)}"))
         elif suspect:
             results.append(
                 CheckResult(name, "REVIEW", f"Source text not found in the document for: {', '.join(suspect)}")
             )
         else:
             try:
-                status, message = check(contract, invoice)
+                status, message = check(contract, invoice, market)
             except NeedsReview as e:
                 status, message = "REVIEW", str(e)[0].upper() + str(e)[1:]
             results.append(CheckResult(name, status, message))

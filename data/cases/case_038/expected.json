@@ -1,0 +1,48 @@
+{
+  "case_id": "case_038",
+  "description": "52,900 MT exceeds the maximum of 52,500 MT (50,000 +5%).",
+  "market": "ca",
+  "contract": {
+    "contract_number": "PNG-CAN-2026-0418",
+    "contract_date": "2026-08-20",
+    "seller": "Prairie North Grain Inc.",
+    "buyer": "Hokkai Oilseed Trading Co., Ltd.",
+    "commodity": "canola",
+    "quantity": 50000,
+    "quantity_unit": "MT",
+    "quantity_tolerance_percent": 5,
+    "unit_price": 640.0,
+    "currency": "USD",
+    "incoterm": "FOB",
+    "incoterm_place": "Vancouver",
+    "shipment_start": "2026-10-01",
+    "shipment_end": "2026-10-31"
+  },
+  "invoice": {
+    "invoice_number": "PNG-INV-2026-0136",
+    "invoice_date": "2026-10-23",
+    "contract_reference": "PNG-CAN-2026-0418",
+    "seller": "Prairie North Grain Inc.",
+    "buyer": "Hokkai Oilseed Trading Co., Ltd.",
+    "commodity": "canola",
+    "quantity": 52900,
+    "quantity_unit": "MT",
+    "unit_price": 640.0,
+    "currency": "USD",
+    "total_amount": 33856000.0,
+    "incoterm": "FOB",
+    "incoterm_place": "Vancouver",
+    "bill_of_lading_date": "2026-10-20"
+  },
+  "checks": {
+    "seller_matches": "PASS",
+    "buyer_matches": "PASS",
+    "commodity_matches": "PASS",
+    "contract_reference_matches": "PASS",
+    "unit_price_matches": "PASS",
+    "quantity_within_tolerance": "FAIL",
+    "total_is_correct": "PASS",
+    "incoterm_matches": "PASS",
+    "bl_date_within_shipment_period": "PASS"
+  }
+}

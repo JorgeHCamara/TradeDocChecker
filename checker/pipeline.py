@@ -12,6 +12,7 @@ or on any two files:
 """
 
 import argparse
+import json
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -22,6 +23,7 @@ import anthropic
 
 from checker.checks import CheckResult, run_checks
 from checker.extract import DEFAULT_EFFORT, DEFAULT_MODEL, ExtractionError, ExtractionResult, extract
+from checker.markets import MARKETS, MarketProfile, get_market
 from checker.sources import TextMethod, document_text, unverified_fields
 
 
@@ -34,6 +36,7 @@ class TradeReport:
     seconds: float  # wall-clock time for the whole check
     # How each document's text was read for the source check: "pdf_text", "ocr" or "none"
     text_method: dict[str, TextMethod]
+    market: MarketProfile
 
     @property
     def cost_usd(self) -> float | None:
@@ -59,7 +62,10 @@ def check_trade(
     client: anthropic.Anthropic | None = None,
     model: str = DEFAULT_MODEL,
     effort: str = DEFAULT_EFFORT,
+    market: str | None = None,
 ) -> TradeReport:
+    """Check one trade with the rules of `market` ("br" or "ca"; default Brazil)."""
+    profile = get_market(market)
     client = client or anthropic.Anthropic(max_retries=4)
     started = time.perf_counter()
 
@@ -67,8 +73,8 @@ def check_trade(
     # don't depend on each other, so they all run at the same time: the total
     # wait is the slowest job, not the sum.
     with ThreadPoolExecutor(max_workers=4) as pool:
-        contract_job = pool.submit(extract, contract_pdf, "contract", client, model, effort)
-        invoice_job = pool.submit(extract, invoice_pdf, "invoice", client, model, effort)
+        contract_job = pool.submit(extract, contract_pdf, "contract", client, model, effort, profile)
+        invoice_job = pool.submit(extract, invoice_pdf, "invoice", client, model, effort, profile)
         contract_text_job = pool.submit(document_text, contract_pdf)
         invoice_text_job = pool.submit(document_text, invoice_pdf)
         contract, invoice = contract_job.result(), invoice_job.result()
@@ -82,7 +88,7 @@ def check_trade(
         f"invoice.{f}" for f in unverified_fields(invoice.data, invoice_text.text, fuzzy=invoice_text.method == "ocr")
     }
 
-    checks = run_checks(contract.data, invoice.data, unverified)
+    checks = run_checks(contract.data, invoice.data, unverified, market=profile)
     return TradeReport(
         contract,
         invoice,
@@ -90,6 +96,7 @@ def check_trade(
         checks,
         time.perf_counter() - started,
         text_method={"contract": contract_text.method, "invoice": invoice_text.method},
+        market=profile,
     )
 
 
@@ -113,12 +120,13 @@ def report_to_dict(report: TradeReport) -> dict:
         "cost_usd": report.cost_usd,
         "seconds": round(report.seconds, 1),
         "text_method": report.text_method,
+        "market": report.market.id,
     }
 
 
 def format_report(report: TradeReport, title: str) -> str:
     lines = [
-        f"Trade check: {title}",
+        f"Trade check: {title}  ({report.market.name} market)",
         f"Contract {report.contract.data.contract_number.value}  ·  "
         f"Invoice {report.invoice.data.invoice_number.value}",
         "",
@@ -157,6 +165,7 @@ def main() -> int:
     parser.add_argument("--invoice", type=Path)
     parser.add_argument("--model", default=DEFAULT_MODEL)
     parser.add_argument("--effort", default=DEFAULT_EFFORT, choices=["low", "medium", "high"])
+    parser.add_argument("--market", choices=list(MARKETS), help="default: the test case's market, else br")
     args = parser.parse_args()
 
     if args.case_dir:
@@ -167,7 +176,10 @@ def main() -> int:
         parser.error("give a case folder, or both --contract and --invoice")
 
     try:
-        report = check_trade(contract_pdf, invoice_pdf, model=args.model, effort=args.effort)
+        market = args.market
+        if market is None and args.case_dir and (args.case_dir / "expected.json").is_file():
+            market = json.loads((args.case_dir / "expected.json").read_text(encoding="utf-8")).get("market")
+        report = check_trade(contract_pdf, invoice_pdf, model=args.model, effort=args.effort, market=market)
     except anthropic.AuthenticationError:
         print("API key rejected. Check ANTHROPIC_API_KEY in your .env file.", file=sys.stderr)
         return 1

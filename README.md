@@ -5,6 +5,10 @@ An LLM reads both PDFs and extracts the key fields; plain code then runs the
 checks (quantity tolerance, price, parties, Incoterm, shipment dates) and
 reports every mismatch with the text it was found in.
 
+Two markets are supported, chosen with a switch in the web app: **Brazil**
+(soybean and corn exports) and **Canada** (canola, wheat, durum and soybean
+exports, in English or French). See [Markets](#markets).
+
 All documents in `data/` are fictional and were created for testing.
 
 > Work in progress. Architecture notes and full eval results will be added as the project develops.
@@ -39,6 +43,29 @@ PASS    total_is_correct                63,800 × 412.50 = 26,317,500
 ...
 Result: ISSUES FOUND  (1 fail, 0 review, 8 pass)
 ```
+
+## Markets
+
+One system, two market profiles (`checker/markets.py`). The pipeline, the checks,
+OCR, the web app and the eval are shared; a profile holds only what differs, and
+each trade is checked with the profile of the market the goods ship from.
+
+| | Brazil | Canada |
+|---|---|---|
+| Commodities (bushel weight) | soybeans (60 lb), corn (56 lb) | canola (50 lb), wheat and durum (60 lb), barley (48 lb), oats (34 lb), soybeans, corn |
+| Company forms ignored in names | Ltda., S.A., EIRELI, ... | Inc., Ltd., Ltée, Limitée, ULC, ... |
+| Extra extraction rules | none | English or French; French numbers ("61 250,000"); numbers-only dates where day and month could be swapped ("05/11/2026") come back empty, so the check goes to review instead of guessing |
+| Weights and quality | independent surveyor | Canadian Grain Commission certificate final |
+
+The Brazil profile reproduces the original behavior exactly (the extraction prompt
+is unchanged, which a test asserts), so the Brazilian results below stay valid.
+Every case is tagged with its market and the eval scores each market separately, so
+a change made for one market that breaks the other shows up before it ships.
+
+The bushel weights are the standard Canadian weights as commonly published; confirm
+them against the Canadian Grain Commission's tables before using them for real
+trades. A natural next step for Canada is checking the CGC certificate itself
+(certified grade against the contract, certified weight against the invoice).
 
 ## Results
 
@@ -77,8 +104,9 @@ the poorest scans.
 
 ## Test set
 
-36 cases (`data/cases/`, listed in [`data/cases/INDEX.md`](data/cases/INDEX.md)):
-7 trades in soybeans and corn, 3 contract layouts and 3 invoice layouts.
+50 cases (`data/cases/`, listed in [`data/cases/INDEX.md`](data/cases/INDEX.md)):
+36 Brazilian (7 trades in soybeans and corn) and 14 Canadian (4 trades in canola,
+wheat, durum and soybeans), across 4 contract and 4 invoice layouts.
 
 - **12 clean cases** that must pass. They vary the format: tolerance written as
   "+/- 10% MOLBO", dates as ISO, dd.mm.yyyy, "May 12, 2026" or "30-Oct-2026",
@@ -93,6 +121,13 @@ the poorest scans.
   tilted, JPEG) and poor (110 dpi, blurred, heavy compression). 3 are clean and 3
   have a planted numeric error (quantity, price, total), the kind of value a bad
   scan is most likely to garble.
+- **14 Canadian cases** (case_037 to case_050, `"market": "ca"`): English contracts and
+  invoices, a French contract with a bilingual English/French invoice, French number
+  format, canola invoiced in bushels (50 lb, not 60), name variants ("Ltée",
+  "LIMITED", "SPA"), an ambiguous numeric date that must go to review and an
+  unambiguous one that must not, two scans, and planted problems: quantity over
+  tolerance, an invoice in CAD against a USD contract, B/L after the shipment period,
+  a wrong total, a wrong contract reference and a wrong price on a poor French scan.
 
 The expected check results are written by hand in each case definition, never
 computed with the checks code, so a bug in the checks can't leak into the answer
@@ -231,6 +266,7 @@ checker/extract.py      Sends one PDF to the Claude API and returns the extracte
 checker/sources.py      Checks each extracted value's source quote is really in the PDF
 checker/checks.py       The nine comparison checks (plain code)
 checker/pipeline.py     Runs the whole check for one trade and prints the report
+checker/markets.py      Market profiles: Brazil and Canada
 checker/evaluate.py     The eval: runs the test cases on the real API and scores them
 checker/api.py          HTTP API used by the frontend (FastAPI)
 frontend/               React + TypeScript web app (Vite)
@@ -325,6 +361,7 @@ every extracted field and every check result with the answer keys.
 python -m checker.evaluate --quick     # 6 hard cases, about $0.01: use while iterating
 python -m checker.evaluate             # all cases, about $0.002 per case on the default model
 python -m checker.evaluate --tag scanned   # only the scanned invoices
+python -m checker.evaluate --tag canada    # only the Canadian cases
 python -m checker.evaluate --model claude-opus-5-5 --effort medium   # about $1.70
 python -m checker.evaluate --rescore results/<run folder>   # re-score saved outputs, free
 ```

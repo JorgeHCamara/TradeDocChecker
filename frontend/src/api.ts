@@ -1,6 +1,14 @@
 // Types and calls for the Python API (checker/api.py).
 
 export type Status = "PASS" | "FAIL" | "REVIEW";
+export type MarketId = "br" | "ca";
+
+export interface Market {
+  id: MarketId;
+  name: string;
+  description: string;
+  commodities: string[];
+}
 
 export interface Field {
   value: string | number | null;
@@ -26,6 +34,7 @@ export interface Report {
   // How each document's text was read for the source check. A scan has no
   // text layer: "ocr" = read with OCR, "none" = OCR not installed on the server.
   text_method: Record<"contract" | "invoice", "pdf_text" | "ocr" | "none">;
+  market: MarketId; // whose rules the trade was checked with
   // Only present when a test case was checked:
   expected?: { description: string; checks: Record<string, Status> };
 }
@@ -37,6 +46,7 @@ export interface Config {
 
 export interface TestCase {
   id: string;
+  market: MarketId;
   description: string;
   commodity: string;
   expected_issues: number;
@@ -58,7 +68,9 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 
 export const getConfig = () => request<Config>("/api/config");
 
-export const listCases = () => request<TestCase[]>("/api/cases");
+export const listMarkets = () => request<Market[]>("/api/markets");
+
+export const listCases = (market: MarketId) => request<TestCase[]>(`/api/cases?market=${market}`);
 
 // The access code (if the server needs one) travels in a header.
 const codeHeader = (accessCode: string): HeadersInit => (accessCode ? { "X-Access-Code": accessCode } : {});
@@ -66,10 +78,11 @@ const codeHeader = (accessCode: string): HeadersInit => (accessCode ? { "X-Acces
 export const checkCase = (caseId: string, accessCode: string) =>
   request<Report>(`/api/cases/${caseId}/check`, { method: "POST", headers: codeHeader(accessCode) });
 
-export function checkUpload(contract: File, invoice: File, accessCode: string) {
+export function checkUpload(contract: File, invoice: File, accessCode: string, market: MarketId) {
   const form = new FormData();
   form.append("contract", contract);
   form.append("invoice", invoice);
+  form.append("market", market); // which market's rules to check with
   return request<Report>("/api/check", { method: "POST", body: form, headers: codeHeader(accessCode) });
 }
 

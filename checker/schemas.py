@@ -47,8 +47,9 @@ class UnitField(BaseModel):
 
 
 class CommodityField(BaseModel):
-    value: Literal["soybeans", "corn", "other"] | None = Field(
-        description="The commodity category, whatever words the document uses for it."
+    value: Literal["soybeans", "corn", "canola", "wheat", "durum", "barley", "oats", "other"] | None = Field(
+        description="The commodity category, whatever words or language the document uses for it. "
+        "durum = durum wheat; wheat = any other wheat (e.g. Canada Western Red Spring)."
     )
     source: str | None = Field(description=SOURCE_DESCRIPTION)
 

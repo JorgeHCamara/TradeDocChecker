@@ -28,7 +28,7 @@ function Verdict({ report }: { report: ReportData }) {
         </p>
       </div>
       <p className="meta">
-        {report.model} · {cost} · {report.seconds}s
+        {report.market === "ca" ? "Canada" : "Brazil"} rules · {report.model} · {cost} · {report.seconds}s
       </p>
     </section>
   );

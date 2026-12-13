@@ -45,8 +45,21 @@ body {
 
 main { max-width: 1100px; margin: 0 auto; padding: 32px 16px 64px; }
 
-header h1 { margin: 0 0 4px; font-size: 26px; }
+header h1 { margin: 0; font-size: 26px; }
 header p { margin: 0 0 24px; color: var(--muted); max-width: 70ch; }
+.header-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin-bottom: 6px; }
+header p.market-description { margin-top: -16px; color: var(--text); font-size: 14px; }
+
+/* Market switch: [flag] [name] buttons */
+.market-switch { display: inline-flex; gap: 4px; padding: 4px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); }
+.market-switch button {
+  display: inline-flex; align-items: center; gap: 8px; font: inherit; font-weight: 600; font-size: 14px;
+  padding: 6px 12px; border: none; border-radius: 7px; background: none; color: var(--muted); cursor: pointer;
+}
+.market-switch button:hover:not(:disabled) { color: var(--text); }
+.market-switch button.selected { background: var(--accent); color: var(--accent-text); }
+.market-switch button:disabled { cursor: not-allowed; opacity: 0.6; }
+.flag { height: 16px; width: auto; border-radius: 2px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.15); flex: none; }
 
 h2, h3 { margin: 0; }
 h3 { font-size: 16px; }

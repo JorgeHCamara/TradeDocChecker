@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Commercial Invoice / Facture commerciale $invoice_number</title>
+<style>
+@page { size: A4; margin: 16mm 16mm 18mm 16mm; }
+body { font-family: "Liberation Sans", Arial, Helvetica, sans-serif; font-size: 9.5pt; color: #161616; line-height: 1.4; }
+.top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 6mm; }
+.co { font-size: 13pt; font-weight: bold; } .addr { font-size: 8.5pt; color: #444; }
+.title { text-align: right; } .title .en { font-size: 14pt; font-weight: bold; letter-spacing: 1px; } .title .fr { font-size: 10pt; color: #555; }
+table { width: 100%; border-collapse: collapse; margin-bottom: 4mm; }
+td, th { border: 1px solid #888; padding: 1.5mm 2mm; text-align: left; vertical-align: top; }
+td.k { width: 38%; background: #f2f2f2; font-weight: bold; } td.k span { font-weight: normal; color: #555; }
+th { background: #e6e6e6; font-weight: bold; } .num { text-align: right; white-space: nowrap; }
+.note { font-size: 8.5pt; color: #333; margin-top: 3mm; }
+.footer { margin-top: 10mm; text-align: center; font-size: 7.5pt; color: #666; }
+</style></head>
+<body>
+<div class="top">
+  <div><div class="co">$seller_name</div><div class="addr">$seller_address</div></div>
+  <div class="title"><div class="en">COMMERCIAL INVOICE</div><div class="fr">FACTURE COMMERCIALE</div></div>
+</div>
+<table>
+  <tr><td class="k">Invoice No. <span>/ N° de facture</span></td><td>$invoice_number</td></tr>
+  <tr><td class="k">Date <span>/ Date</span></td><td>$invoice_date</td></tr>
+  <tr><td class="k">Contract <span>/ Contrat</span></td><td>$contract_reference</td></tr>
+  <tr><td class="k">Seller <span>/ Vendeur</span></td><td>$seller_name</td></tr>
+  <tr><td class="k">Buyer <span>/ Acheteur</span></td><td>$buyer_name<br>$buyer_address</td></tr>
+  <tr><td class="k">Vessel <span>/ Navire</span></td><td>$vessel</td></tr>
+  <tr><td class="k">Port of loading <span>/ Port de chargement</span></td><td>$load_port</td></tr>
+  <tr><td class="k">Port of discharge <span>/ Port de déchargement</span></td><td>$discharge_port</td></tr>
+  <tr><td class="k">B/L No. <span>/ N° de connaissement</span></td><td>$bl_number</td></tr>
+  <tr><td class="k">B/L date <span>/ Date du connaissement</span></td><td>$bl_date</td></tr>
+  <tr><td class="k">Terms <span>/ Conditions</span></td><td>$incoterm_text – Incoterms 2020</td></tr>
+</table>
+<table>
+  <tr><th>Description / Désignation</th><th class="num">Quantity / Quantité ($unit_plural)</th><th class="num">Unit price / Prix unitaire ($currency/$unit_single)</th><th class="num">Amount / Montant ($currency)</th></tr>
+  <tr><td>$commodity_desc</td><td class="num">$quantity</td><td class="num">$unit_price</td><td class="num">$total</td></tr>
+  <tr><td colspan="3" class="num"><b>TOTAL / TOTAL À PAYER</b></td><td class="num"><b>$currency $total</b></td></tr>
+</table>
+<p class="note">$quantity_basis<br>Payment: cash against documents. / Paiement : comptant contre documents.</p>
+<div class="footer">SAMPLE DOCUMENT – fictional parties and data, created for software testing only. / DOCUMENT FICTIF – données fictives.</div>
+</body></html>

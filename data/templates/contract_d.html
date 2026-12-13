@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Contrat de vente $contract_number</title>
+<style>
+@page { size: A4; margin: 18mm 18mm 20mm 18mm; }
+body { font-family: "Liberation Serif", "Times New Roman", serif; font-size: 10.5pt; color: #151515; line-height: 1.4; }
+.head { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #7a1f1f; padding-bottom: 3mm; margin-bottom: 6mm; }
+.co { font-size: 13pt; font-weight: bold; color: #7a1f1f; } .addr { font-size: 8.5pt; color: #444; }
+.meta { text-align: right; font-size: 9.5pt; }
+h1 { font-size: 15pt; text-align: center; margin: 0 0 1mm 0; letter-spacing: 1px; }
+.sub { text-align: center; font-size: 10pt; margin-bottom: 6mm; color: #333; }
+.parties { display: flex; gap: 6mm; margin-bottom: 5mm; }
+.parties > div { flex: 1; border-left: 3px solid #7a1f1f; padding: 1mm 3mm; }
+.lbl { font-size: 8.5pt; text-transform: uppercase; color: #7a1f1f; letter-spacing: 0.5px; }
+table { width: 100%; border-collapse: collapse; margin: 2mm 0 3mm 0; }
+td, th { border: 1px solid #999; padding: 1.4mm 2mm; text-align: left; } th { background: #f1e9e9; }
+.clause { margin: 2.2mm 0; } .clause b { display: inline-block; min-width: 42mm; }
+.sign { display: flex; gap: 12mm; margin-top: 12mm; }
+.sign > div { flex: 1; border-top: 1px solid #222; padding-top: 1.5mm; font-size: 9.5pt; }
+.footer { margin-top: 10mm; text-align: center; font-size: 7.5pt; color: #666; }
+</style></head>
+<body>
+<div class="head">
+  <div><div class="co">$seller_name</div><div class="addr">$seller_address</div></div>
+  <div class="meta">Contrat n° <b>$contract_number</b><br>Date : $contract_date</div>
+</div>
+<h1>CONTRAT DE VENTE</h1>
+<div class="sub">$commodity_short en vrac – $incoterm</div>
+<div class="parties">
+  <div><div class="lbl">Vendeur</div><b>$seller_name</b><br>$seller_address</div>
+  <div><div class="lbl">Acheteur</div><b>$buyer_name</b><br>$buyer_address</div>
+</div>
+<p>Le Vendeur vend et l'Acheteur achète la marchandise décrite ci-dessous aux conditions suivantes :</p>
+<div class="clause"><b>1. Marchandise :</b> $commodity_desc.</div>
+<div class="clause"><b>2. Qualité :</b> saine, loyale et marchande, selon les spécifications suivantes :</div>
+<table><tr><th>Paramètre</th><th>Spécification</th></tr>$quality_rows</table>
+<div class="clause"><b>3. Quantité :</b> $quantity_text</div>
+<div class="clause"><b>4. Prix :</b> $price_text</div>
+<div class="clause"><b>5. Conditions de livraison :</b> $incoterm_text (Incoterms® 2020).</div>
+<div class="clause"><b>6. Période d'embarquement :</b> du $shipment_start au $shipment_end inclusivement. La date du connaissement fait foi de la date d'embarquement.</div>
+<div class="clause"><b>7. Poids et qualité :</b> $weights_text</div>
+<div class="clause"><b>8. Paiement :</b> 100 % comptant contre documents, par virement, dans les 5 jours ouvrables suivant la présentation de la facture commerciale, du jeu complet de connaissements à bord, du certificat final de la Commission canadienne des grains, du certificat phytosanitaire et du certificat d'origine.</div>
+<div class="clause"><b>9. Arbitrage :</b> $arbitration</div>
+<div class="sign">
+  <div>Pour le <b>Vendeur</b><br>$seller_name</div>
+  <div>Pour l'<b>Acheteur</b><br>$buyer_name</div>
+</div>
+<div class="footer">DOCUMENT FICTIF – parties et données fictives, créé uniquement pour des tests logiciels. SAMPLE DOCUMENT – fictional parties and data.</div>
+</body></html>

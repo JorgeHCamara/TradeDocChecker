@@ -26,6 +26,7 @@ def test_list_cases(api):
     assert len(cases) == len([p for p in CASE_002.parent.iterdir() if p.is_dir()])
     assert cases[1] == {
         "id": "case_002",
+        "market": "br",
         "description": cases[1]["description"],
         "commodity": "soybeans",
         "expected_issues": 1,
@@ -160,4 +161,5 @@ def test_each_check_logs_one_line_without_document_contents(api, capsys):
     line = lines[0]
     assert line["event"] == "check" and line["source"] == "case_002"
     assert line["verdict"] == "ISSUES FOUND"
-    assert set(line) == {"event", "source", "verdict", "counts", "model", "cost_usd", "seconds", "text_method"}
+    assert line["market"] == "br"
+    assert set(line) == {"event", "source", "market", "verdict", "counts", "model", "cost_usd", "seconds", "text_method"}

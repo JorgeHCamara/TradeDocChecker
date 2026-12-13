@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from checker.markets import MARKETS
 from checker.schemas import CHECK_NAMES, ContractExtraction, InvoiceExtraction
 
 CASES_DIR = Path(__file__).parent.parent / "data" / "cases"
@@ -36,6 +37,7 @@ def test_answer_key_matches_schemas(case_dir):
     expected = json.loads((case_dir / "expected.json").read_text(encoding="utf-8"))
 
     assert expected["case_id"] == case_dir.name
+    assert expected.get("market", "br") in MARKETS
     assert set(expected["contract"]) == set(ContractExtraction.model_fields)
     assert set(expected["invoice"]) == set(InvoiceExtraction.model_fields)
 

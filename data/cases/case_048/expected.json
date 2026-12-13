@@ -1,0 +1,48 @@
+{
+  "case_id": "case_048",
+  "description": "Invoice refers to contract GLO-SOY-26-121 (digits swapped).",
+  "market": "ca",
+  "contract": {
+    "contract_number": "GLO-SOY-26-112",
+    "contract_date": "2026-09-01",
+    "seller": "Great Lakes Oilseeds Ltd.",
+    "buyer": "Eastbridge Agri Trading Pte. Ltd.",
+    "commodity": "soybeans",
+    "quantity": 20000,
+    "quantity_unit": "MT",
+    "quantity_tolerance_percent": 5,
+    "unit_price": 455.0,
+    "currency": "USD",
+    "incoterm": "FOB",
+    "incoterm_place": "Hamilton",
+    "shipment_start": "2026-10-15",
+    "shipment_end": "2026-11-15"
+  },
+  "invoice": {
+    "invoice_number": "GLO-INV-2026-0146",
+    "invoice_date": "2026-11-06",
+    "contract_reference": "GLO-SOY-26-121",
+    "seller": "Great Lakes Oilseeds Ltd.",
+    "buyer": "Eastbridge Agri Trading Pte. Ltd.",
+    "commodity": "soybeans",
+    "quantity": 19750,
+    "quantity_unit": "MT",
+    "unit_price": 455.0,
+    "currency": "USD",
+    "total_amount": 8986250.0,
+    "incoterm": "FOB",
+    "incoterm_place": "Hamilton",
+    "bill_of_lading_date": "2026-11-03"
+  },
+  "checks": {
+    "seller_matches": "PASS",
+    "buyer_matches": "PASS",
+    "commodity_matches": "PASS",
+    "contract_reference_matches": "FAIL",
+    "unit_price_matches": "PASS",
+    "quantity_within_tolerance": "PASS",
+    "total_is_correct": "PASS",
+    "incoterm_matches": "PASS",
+    "bl_date_within_shipment_period": "PASS"
+  }
+}

@@ -6,10 +6,12 @@ Run it (with the API key in .env):
 Endpoints:
     GET  /api/health                      for load balancers and uptime checks
     GET  /api/config                      what the frontend needs to know (access code? upload limit?)
-    GET  /api/cases                       list the test cases (for the demo picker)
+    GET  /api/markets                     the markets the checker supports (Brazil, Canada)
+    GET  /api/cases?market=ca             list the test cases of a market (for the demo picker)
     GET  /api/cases/{case_id}/{doc}.pdf   one of a test case's PDFs (doc = contract | invoice)
     POST /api/cases/{case_id}/check       check a test case; the response includes its expected results
     POST /api/check                       upload a contract PDF and an invoice PDF and check them
+                                          (form field `market`: br or ca, default br)
 
 After `npm run build` in frontend/, the built app is also served at /.
 
@@ -32,12 +34,13 @@ from pathlib import Path
 
 import anthropic
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, Header, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, Form, Header, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
 from checker.extract import ExtractionError
+from checker.markets import DEFAULT_MARKET, MARKETS, get_market
 from checker.pipeline import check_trade, report_to_dict
 
 load_dotenv()
@@ -90,9 +93,11 @@ def require_access_code(x_access_code: str | None = Header(default=None)) -> Non
         raise HTTPException(401, "Running a check needs a valid access code.")
 
 
-def run_check(contract_pdf: Path, invoice_pdf: Path, client: anthropic.Anthropic, source: str) -> dict:
+def run_check(
+    contract_pdf: Path, invoice_pdf: Path, client: anthropic.Anthropic, source: str, market: str = DEFAULT_MARKET
+) -> dict:
     try:
-        result = report_to_dict(check_trade(contract_pdf, invoice_pdf, client=client))
+        result = report_to_dict(check_trade(contract_pdf, invoice_pdf, client=client, market=market))
     except anthropic.AuthenticationError:
         log_event({"event": "check_failed", "source": source, "reason": "authentication"})
         raise HTTPException(500, "The server's Anthropic API key is missing or invalid.")
@@ -106,6 +111,7 @@ def run_check(contract_pdf: Path, invoice_pdf: Path, client: anthropic.Anthropic
         {
             "event": "check",
             "source": source,
+            "market": market,
             "verdict": result["verdict"],
             "counts": result["counts"],
             "model": result["model"],
@@ -142,14 +148,27 @@ def config() -> dict:
     }
 
 
+@app.get("/api/markets")
+def list_markets() -> list[dict]:
+    return [
+        {"id": m.id, "name": m.name, "description": m.description, "commodities": list(m.commodities)}
+        for m in MARKETS.values()
+    ]
+
+
 @app.get("/api/cases")
-def list_cases() -> list[dict]:
+def list_cases(market: str | None = None) -> list[dict]:
+    """All test cases, or only those of one market (?market=ca)."""
     cases = []
     for path in sorted(p for p in CASES_DIR.iterdir() if p.is_dir()):
         expected = load_expected(path)
+        case_market = expected.get("market", DEFAULT_MARKET)
+        if market and case_market != market:
+            continue
         cases.append(
             {
                 "id": path.name,
+                "market": case_market,
                 "description": expected["description"],
                 "commodity": expected["contract"]["commodity"],
                 "expected_issues": sum(1 for s in expected["checks"].values() if s != "PASS"),
@@ -168,16 +187,26 @@ def case_pdf(case_id: str, doc: str) -> FileResponse:
 @app.post("/api/cases/{case_id}/check", dependencies=[Depends(require_access_code)])
 def check_case(case_id: str, client: anthropic.Anthropic = Depends(get_client)) -> dict:
     path = case_dir(case_id)
-    result = run_check(path / "contract.pdf", path / "invoice.pdf", client, source=case_id)
     expected = load_expected(path)
+    result = run_check(
+        path / "contract.pdf", path / "invoice.pdf", client, source=case_id,
+        market=expected.get("market", DEFAULT_MARKET),
+    )
     result["expected"] = {"description": expected["description"], "checks": expected["checks"]}
     return result
 
 
 @app.post("/api/check", dependencies=[Depends(require_access_code)])
 async def check_upload(
-    contract: UploadFile, invoice: UploadFile, client: anthropic.Anthropic = Depends(get_client)
+    contract: UploadFile,
+    invoice: UploadFile,
+    market: str = Form(DEFAULT_MARKET),
+    client: anthropic.Anthropic = Depends(get_client),
 ) -> dict:
+    try:
+        get_market(market)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
     limit_mb = max_pdf_mb()
     with tempfile.TemporaryDirectory() as tmp:
         paths = {}
@@ -191,7 +220,7 @@ async def check_upload(
             paths[name].write_bytes(data)
         # check_trade blocks for ~10 s. This handler is async (to read the
         # uploads), so run the blocking call in a worker thread.
-        return await run_in_threadpool(run_check, paths["contract"], paths["invoice"], client, "upload")
+        return await run_in_threadpool(run_check, paths["contract"], paths["invoice"], client, "upload", market)
 
 
 # Serve the built frontend, if there is one. Mounted last so /api routes win.

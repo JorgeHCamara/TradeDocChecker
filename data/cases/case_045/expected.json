@@ -1,0 +1,48 @@
+{
+  "case_id": "case_045",
+  "description": "Clean. Durum; buyer printed 'MOLINI ADRIATICA SPA' (same company as Molini Adriatica S.p.A.).",
+  "market": "ca",
+  "contract": {
+    "contract_number": "PNG-DUR-2026-0533",
+    "contract_date": "2026-10-05",
+    "seller": "Prairie North Grain Inc.",
+    "buyer": "Molini Adriatica S.p.A.",
+    "commodity": "durum",
+    "quantity": 25000,
+    "quantity_unit": "MT",
+    "quantity_tolerance_percent": 5,
+    "unit_price": 402.0,
+    "currency": "USD",
+    "incoterm": "CFR",
+    "incoterm_place": "Bari",
+    "shipment_start": "2026-12-01",
+    "shipment_end": "2026-12-31"
+  },
+  "invoice": {
+    "invoice_number": "PNG-INV-2026-0143",
+    "invoice_date": "2026-12-17",
+    "contract_reference": "PNG-DUR-2026-0533",
+    "seller": "Prairie North Grain Inc.",
+    "buyer": "MOLINI ADRIATICA SPA",
+    "commodity": "durum",
+    "quantity": 25980,
+    "quantity_unit": "MT",
+    "unit_price": 402.0,
+    "currency": "USD",
+    "total_amount": 10443960.0,
+    "incoterm": "CFR",
+    "incoterm_place": "Bari",
+    "bill_of_lading_date": "2026-12-14"
+  },
+  "checks": {
+    "seller_matches": "PASS",
+    "buyer_matches": "PASS",
+    "commodity_matches": "PASS",
+    "contract_reference_matches": "PASS",
+    "unit_price_matches": "PASS",
+    "quantity_within_tolerance": "PASS",
+    "total_is_correct": "PASS",
+    "incoterm_matches": "PASS",
+    "bl_date_within_shipment_period": "PASS"
+  }
+}

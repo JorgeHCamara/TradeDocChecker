@@ -155,7 +155,8 @@ def test_scores_are_broken_down_by_tag(tmp_path):
     set_check(scanned, "quantity_within_tolerance", "REVIEW")
     s = score_run(save_run(tmp_path, [perfect_output("case_001"), scanned]))
 
-    assert set(s["by_tag"]) == {"text_pdf", "scanned", "scan_fair"}
+    assert set(s["by_tag"]) == {"brazil", "text_pdf", "scanned", "scan_fair"}
+    assert s["by_tag"]["brazil"]["cases_run"] == 2
     assert s["by_tag"]["text_pdf"]["cases_run"] == 1
     assert s["by_tag"]["scanned"]["checks"]["problems_caught"] == 0
     assert len(s["by_tag"]["scanned"]["checks"]["problems_flagged_differently"]) == 1

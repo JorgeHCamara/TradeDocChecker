@@ -1,4 +1,5 @@
-"""Generate test cases case_003 ... case_036 from the definitions below.
+"""Generate test cases case_003 ... case_050 from the definitions below.
+Brazil market: case_003 ... case_036. Canada market: case_037 ... case_050.
 
 Each case = one contract PDF + one invoice PDF + expected.json (the answer key).
 case_001 and case_002 were made by hand and are never touched by this script.
@@ -40,6 +41,13 @@ COMPANIES = {
     "nordhavn": ("Nordhavn Feed Ingredients A/S", "Kornkajen 14, 8000 Aarhus C, Denmark"),
     "seoha": ("Seoha Grain Corporation", "77 Haean-ro, Jung-gu, Busan 48900, South Korea"),
     "westgate": ("Westgate Grain Pte. Ltd.", "3 Marina Crest, #08-11, Singapore 049213"),
+    # Canada market
+    "prairienorth": ("Prairie North Grain Inc.", "2150 Elevator Road, Saskatoon, SK S7K 0A1, Canada"),
+    "laurentian": ("Laurentian Grain Exports Ltée", "455 boulevard du Fleuve, Québec (Québec) G1K 0A2, Canada"),
+    "greatlakes": ("Great Lakes Oilseeds Ltd.", "180 Pier Road, Hamilton, ON L8L 0A3, Canada"),
+    "hokkai": ("Hokkai Oilseed Trading Co., Ltd.", "3-14 Minato-machi, Chuo-ku, Kobe 650-0000, Japan"),
+    "atlas": ("Atlas Flour Mills S.A.", "Zone Industrielle, Lot 27, Casablanca 20250, Morocco"),
+    "adriatica": ("Molini Adriatica S.p.A.", "Via del Porto 88, 70122 Bari, Italy"),
 }
 PLACES = {
     "Paranaguá": "Paranaguá, Brazil",
@@ -49,6 +57,13 @@ PLACES = {
     "Busan": "Busan, South Korea",
     "Aarhus": "Aarhus, Denmark",
     "Qingdao": "Qingdao, China",
+    # Canada market
+    "Vancouver": "Vancouver, BC, Canada",
+    "Québec": "Québec, QC, Canada",
+    "Hamilton": "Hamilton, ON, Canada",
+    "Kobe": "Kobe, Japan",
+    "Casablanca": "Casablanca, Morocco",
+    "Bari": "Bari, Italy",
 }
 COMMODITIES = {
     "soybeans": {
@@ -72,8 +87,57 @@ COMMODITIES = {
                   "damaged kernels 5% max, aflatoxin 20 ppb max",
         "rules": "Arbitration in London under GAFTA rules.",
     },
+    # Canada market. Grade wording is illustrative; have someone who knows the
+    # Canadian grain trade check it before relying on it.
+    "canola": {
+        "category": "canola",
+        "short": "Canadian Canola",
+        "desc": "Canola, No. 1 Canada, crop 2026, in bulk",
+        "rows": [("Grade", "No. 1 Canada"), ("Moisture", "10.0% maximum"),
+                 ("Dockage", "2.5% maximum"), ("Distinctly green seeds", "2.0% maximum")],
+        "inline": "grade No. 1 Canada, moisture 10% max, dockage 2.5% max, distinctly green seeds 2% max",
+        "rules": "Arbitration in London under FOSFA rules.",
+    },
+    "wheat": {
+        "category": "wheat",
+        "short": "Canada Western Red Spring Wheat",
+        "desc": "No. 1 Canada Western Red Spring (CWRS) Wheat, 13.5% protein, crop 2026, in bulk",
+        "rows": [("Grade", "No. 1 CWRS"), ("Protein", "13.5% minimum"), ("Moisture", "14.5% maximum"),
+                 ("Test weight", "75 kg/hl minimum")],
+        "inline": "No. 1 CWRS, protein 13.5% min, moisture 14.5% max, test weight 75 kg/hl min",
+        "rules": "Arbitration in London under GAFTA rules.",
+        # French versions, for the French contract layout
+        "short_fr": "Blé CWRS",
+        "desc_fr": "Blé roux de printemps de l'Ouest canadien (CWRS) n° 1, 13,5 % de protéines, récolte 2026, en vrac",
+        "rows_fr": [("Grade", "CWRS n° 1"), ("Protéines", "13,5 % minimum"), ("Humidité", "14,5 % maximum"),
+                    ("Poids spécifique", "75 kg/hl minimum")],
+        "rules_fr": "Arbitrage à Londres selon les règles de la GAFTA.",
+    },
+    "durum": {
+        "category": "durum",
+        "short": "Canada Western Amber Durum",
+        "desc": "No. 1 Canada Western Amber Durum (CWAD), 13.0% protein, crop 2026, in bulk",
+        "rows": [("Grade", "No. 1 CWAD"), ("Protein", "13.0% minimum"), ("Moisture", "14.5% maximum"),
+                 ("Hard vitreous kernels", "80% minimum")],
+        "inline": "No. 1 CWAD, protein 13% min, moisture 14.5% max, hard vitreous kernels 80% min",
+        "rules": "Arbitration in London under GAFTA rules.",
+    },
+    "soybeans_ca": {
+        "category": "soybeans",
+        "short": "Canadian Yellow Soybeans",
+        "desc": "Canadian Yellow Soybeans, No. 2 Canada, crop 2026, in bulk",
+        "rows": [("Grade", "No. 2 Canada"), ("Moisture", "14.0% maximum"), ("Foreign material", "1.0% maximum")],
+        "inline": "grade No. 2 Canada, moisture 14% max, foreign material 1% max",
+        "rules": "Arbitration in London under FOSFA rules.",
+    },
 }
-MT_PER_BUSHEL = {"soybeans": 60 * 0.45359237 / 1000, "corn": 56 * 0.45359237 / 1000}
+# The answer key's commodity category ("soybeans" for both Brazilian and Canadian soybeans).
+for _key, _com in COMMODITIES.items():
+    _com.setdefault("category", _key)
+MT_PER_BUSHEL = {  # by category; Canadian weights as in checker/markets.py
+    c: lb * 0.45359237 / 1000
+    for c, lb in {"soybeans": 60, "corn": 56, "canola": 50, "wheat": 60, "durum": 60}.items()
+}
 
 # --- Trades (one contract each) ------------------------------------------------------
 
@@ -94,7 +158,8 @@ class Trade:
     other_port: str  # destination for FOB, load port for CFR
     ship_start: date
     ship_end: date
-    template: str  # contract layout: "a", "b" or "c"
+    template: str  # contract layout: "a", "b", "c" or "d" (French)
+    market: str = "br"  # "br" or "ca"
 
 
 TRADES = {
@@ -112,6 +177,15 @@ TRADES = {
                246.00, "CFR", "Busan", "Paranaguá", date(2026, 10, 15), date(2026, 11, 15), "a"),
     "G": Trade("CVG-SOY-2026-0302", date(2026, 4, 3), "cerrado", "seoha", "soybeans", 60000, 5, "Seller",
                409.80, "FOB", "Itaqui", "Busan", date(2026, 5, 1), date(2026, 5, 31), "b"),
+    # Canada market
+    "CA1": Trade("PNG-CAN-2026-0418", date(2026, 8, 20), "prairienorth", "hokkai", "canola", 50000, 5, "Seller",
+                 640.00, "FOB", "Vancouver", "Kobe", date(2026, 10, 1), date(2026, 10, 31), "a", "ca"),
+    "CA2": Trade("LGE-BLE-2026-077", date(2026, 9, 14), "laurentian", "atlas", "wheat", 30000, 10, "Buyer",
+                 318.50, "CFR", "Casablanca", "Québec", date(2026, 11, 2), date(2026, 11, 30), "d", "ca"),
+    "CA3": Trade("PNG-DUR-2026-0533", date(2026, 10, 5), "prairienorth", "adriatica", "durum", 25000, 5, "Seller",
+                 402.00, "CFR", "Bari", "Québec", date(2026, 12, 1), date(2026, 12, 31), "b", "ca"),
+    "CA4": Trade("GLO-SOY-26-112", date(2026, 9, 1), "greatlakes", "eastbridge", "soybeans_ca", 20000, 5, "Seller",
+                 455.00, "FOB", "Hamilton", "Qingdao", date(2026, 10, 15), date(2026, 11, 15), "a", "ca"),
 }
 
 # --- Cases ---------------------------------------------------------------------------
@@ -121,17 +195,19 @@ TRADES = {
 class Case:
     case_id: str
     trade: str  # key in TRADES
-    invoice_template: str  # "a", "b" or "c"
+    invoice_template: str  # "a", "b", "c" (Portuguese/English) or "d" (French/English)
     quantity_mt: float  # quantity shipped and invoiced
     bl_date: date | None  # None = the invoice doesn't show it
     description: str
     expect: dict[str, str] = field(default_factory=dict)  # checks that are not PASS
-    date_style: str = "long"  # long | us | iso | dot | abbr
-    numbers: str = "en"  # en = 61,250.000 | br = 61.250,000 (invoice only)
+    date_style: str = "long"  # long | us | iso | dot | abbr | fr_long | num_dmy
+    invoice_date_style: str | None = None  # if the invoice writes dates differently from the contract
+    numbers: str = "en"  # en = 61,250.000 | br = 61.250,000 | fr = 61 250,000 (invoice only)
     bushels: bool = False  # invoice quantity and price per bushel
     scanned: str | None = None  # "good" | "fair" | "poor": the invoice becomes an image-only scan
     # Invoice fields that differ from the contract (the planted errors):
     unit_price: float | None = None
+    currency: str | None = None  # invoice currency, if not the contract's (USD)
     total_error: float = 0.0  # added to the correct total
     contract_reference: str | None = None
     seller_text: str | None = None
@@ -210,6 +286,35 @@ CASE_LIST = [
          expect={"unit_price_matches": "FAIL"}, date_style="dot", unit_price=408.25, scanned="poor"),
     Case("case_036", "B", "b", 44215.75, date(2026, 8, 19), "Scanned invoice (poor): total is 100.00 higher than quantity × price.",
          expect={"total_is_correct": "FAIL"}, date_style="iso", total_error=100, scanned="poor"),
+    # --- Canada market ---------------------------------------------------------------
+    Case("case_037", "CA1", "a", 51240.5, date(2026, 10, 12), "Clean. Canola, FOB Vancouver, US date format.",
+         date_style="us"),
+    Case("case_038", "CA1", "b", 52900, date(2026, 10, 20), "52,900 MT exceeds the maximum of 52,500 MT (50,000 +5%).",
+         expect={"quantity_within_tolerance": "FAIL"}, date_style="us"),
+    Case("case_039", "CA1", "a", 49300, date(2026, 10, 8), "Clean. Invoice in bushels: canola uses 50 lb per bushel, not 60.",
+         date_style="iso", bushels=True),
+    Case("case_040", "CA1", "b", 50600, date(2026, 10, 25), "Invoice priced in CAD (876.80/MT); the contract is in USD.",
+         expect={"unit_price_matches": "FAIL"}, date_style="us", unit_price=876.80, currency="CAD"),
+    Case("case_041", "CA2", "d", 31450.25, date(2026, 11, 12), "Clean. French contract and bilingual invoice, French number format (31 450,250).",
+         date_style="fr_long", numbers="fr"),
+    Case("case_042", "CA2", "d", 29800, date(2026, 12, 3), "French documents: B/L dated 3 December, after the shipment period ends on 30 November.",
+         expect={"bl_date_within_shipment_period": "FAIL"}, date_style="fr_long", numbers="fr"),
+    Case("case_043", "CA2", "d", 30520, date(2026, 11, 5), "Invoice dates written 05/11/2026 (5 November or May 11?): too ambiguous to read safely, so the B/L date check needs review.",
+         expect={"bl_date_within_shipment_period": "REVIEW"}, date_style="fr_long", invoice_date_style="num_dmy", numbers="fr"),
+    Case("case_044", "CA2", "d", 28640, date(2026, 11, 18), "Clean. Invoice dates written 18/11/2026: numeric but unambiguous (18 can only be the day).",
+         date_style="fr_long", invoice_date_style="num_dmy", numbers="fr"),
+    Case("case_045", "CA3", "b", 25980, date(2026, 12, 14), "Clean. Durum; buyer printed 'MOLINI ADRIATICA SPA' (same company as Molini Adriatica S.p.A.).",
+         buyer_text="MOLINI ADRIATICA SPA"),
+    Case("case_046", "CA3", "a", 24310, date(2026, 12, 9), "Invoice total is 250.00 higher than quantity × price.",
+         expect={"total_is_correct": "FAIL"}, total_error=250),
+    Case("case_047", "CA4", "a", 20460, date(2026, 10, 28), "Clean. Canadian soybeans; seller printed 'GREAT LAKES OILSEEDS LIMITED' (same as Great Lakes Oilseeds Ltd.).",
+         date_style="iso", seller_text="GREAT LAKES OILSEEDS LIMITED"),
+    Case("case_048", "CA4", "b", 19750, date(2026, 11, 3), "Invoice refers to contract GLO-SOY-26-121 (digits swapped).",
+         expect={"contract_reference_matches": "FAIL"}, date_style="iso", contract_reference="GLO-SOY-26-121"),
+    Case("case_049", "CA1", "a", 48770, date(2026, 10, 16), "Clean. Scanned invoice, fair quality.",
+         date_style="us", scanned="fair"),
+    Case("case_050", "CA2", "d", 30090, date(2026, 11, 22), "Scanned French invoice (poor): price USD 321.50/MT, contract price USD 318.50/MT.",
+         expect={"unit_price_matches": "FAIL"}, date_style="fr_long", numbers="fr", unit_price=321.50, scanned="poor"),
 ]
 
 CHECK_NAMES = [
@@ -221,6 +326,10 @@ CHECK_NAMES = [
 # --- Formatting --------------------------------------------------------------------
 
 
+FRENCH_MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août",
+                 "septembre", "octobre", "novembre", "décembre"]
+
+
 def fmt_date(d: date, style: str) -> str:
     return {
         "long": f"{d.day:02d} {d:%B %Y}",
@@ -228,24 +337,54 @@ def fmt_date(d: date, style: str) -> str:
         "iso": d.isoformat(),
         "dot": d.strftime("%d.%m.%Y"),
         "abbr": d.strftime("%d-%b-%Y"),
+        "fr_long": f"{'1er' if d.day == 1 else d.day} {FRENCH_MONTHS[d.month - 1]} {d.year}",
+        "num_dmy": d.strftime("%d/%m/%Y"),  # how many Canadian documents write dates
     }[style]
+
+
+def is_ambiguous(d: date, style: str) -> bool:
+    """A numbers-only date where day and month could be swapped (05/11/2026)."""
+    return style == "num_dmy" and d.day <= 12 and d.month <= 12 and d.day != d.month
 
 
 def fmt_num(x: float, decimals: int, style: str = "en") -> str:
     text = f"{x:,.{decimals}f}"
     if style == "br":
         text = text.replace(",", "_").replace(".", ",").replace("_", ".")
+    elif style == "fr":  # French: narrow no-break space between thousands, comma for decimals
+        text = text.replace(",", "\u202f").replace(".", ",")
     return text
+
+
+# How weights and quality are made final: an independent surveyor in the Brazil
+# cases, the Canadian Grain Commission's certificate final in the Canada cases.
+WEIGHTS = {
+    "br": {
+        "long": "Final at loading port as per certificates issued by a mutually agreed independent surveyor.",
+        "short": "Final at loading as per independent surveyor certificates",
+        "invoice": "Net weight as per certificate of weight issued by independent surveyor at loading port.",
+    },
+    "ca": {
+        "long": "Official weights and grades final at loading as per the Canadian Grain Commission certificate final.",
+        "short": "Official weights and grades as per CGC certificate final",
+        "invoice": "Net weight as per Canadian Grain Commission certificate final issued at the loading terminal.",
+        "fr": "Poids et grades officiels définitifs au chargement selon le certificat final de la Commission canadienne des grains.",
+    },
+}
 
 
 def contract_values(t: Trade, date_style: str) -> dict:
     seller, seller_addr = COMPANIES[t.seller]
     buyer, buyer_addr = COMPANIES[t.buyer]
     com = COMMODITIES[t.commodity]
-    qty = fmt_num(t.quantity_mt, 0)
+    qty = fmt_num(t.quantity_mt, 0, "fr" if t.template == "d" else "en")
     tol = None if t.tolerance is None else fmt_num(t.tolerance, 0)
-    price = f"USD {fmt_num(t.unit_price, 2)}"
-    if t.template == "a":
+    price = f"USD {fmt_num(t.unit_price, 2, 'fr' if t.template == 'd' else 'en')}"
+    if t.template == "d":  # French
+        option = "du Vendeur" if t.option == "Seller" else "de l'Acheteur"
+        quantity = f"{qty} tonnes métriques, {tol} % en plus ou en moins au choix {option}." if tol else f"{qty} tonnes métriques."
+        price_text = f"{price} par tonne métrique, {t.incoterm} {PLACES[t.place]}."
+    elif t.template == "a":
         quantity = f"{qty} metric tons, {tol}% more or less at {t.option}'s option." if tol else f"{qty} metric tons."
         price_text = f"{price} per metric ton, {t.incoterm} {PLACES[t.place]}."
     elif t.template == "b":
@@ -255,19 +394,23 @@ def contract_values(t: Trade, date_style: str) -> dict:
     else:
         quantity = f"{qty} metric tonnes ({tol}% more or less in {t.option}s' option)" if tol else f"{qty} metric tonnes"
         price_text = f"{price} per metric tonne"
+    french = t.template == "d"
     return {
         "contract_number": t.contract_number,
         "contract_date": fmt_date(t.contract_date, date_style),
         "seller_name": seller, "seller_name_upper": seller.upper(), "seller_address": seller_addr,
         "buyer_name": buyer, "buyer_address": buyer_addr,
-        "commodity_short": com["short"], "commodity_desc": com["desc"],
-        "quality_rows": "".join(f"<tr><td>{k}</td><td>{v}</td></tr>" for k, v in com["rows"]),
+        "commodity_short": com["short_fr" if french else "short"],
+        "commodity_desc": com["desc_fr" if french else "desc"],
+        "quality_rows": "".join(f"<tr><td>{k}</td><td>{v}</td></tr>" for k, v in com["rows_fr" if french else "rows"]),
         "quality_inline": com["inline"],
         "quantity_text": quantity, "price_text": price_text, "incoterm": t.incoterm,
         "incoterm_text": f"{t.incoterm} {PLACES[t.place]}",
         "shipment_start": fmt_date(t.ship_start, date_style),
         "shipment_end": fmt_date(t.ship_end, date_style),
-        "arbitration": com["rules"],
+        "arbitration": com["rules_fr" if french else "rules"],
+        "weights_text": WEIGHTS[t.market]["fr" if french else "long"],
+        "weights_short": WEIGHTS[t.market]["short"],
     }
 
 
@@ -283,6 +426,7 @@ class InvoiceTruth:
     quantity: float
     unit: str  # "MT" or "BU"
     unit_price: float
+    currency: str
     total: float
     incoterm: str
     place: str
@@ -290,11 +434,12 @@ class InvoiceTruth:
 
 
 def invoice_truth(case: Case, t: Trade, seq: int) -> InvoiceTruth:
-    prefix = {"cerrado": "CVG-INV-2026-", "rioclaro": "RCA/INV/26/", "planura": "PLN-FAT-2026-"}[t.seller]
+    prefix = {"cerrado": "CVG-INV-2026-", "rioclaro": "RCA/INV/26/", "planura": "PLN-FAT-2026-",
+              "prairienorth": "PNG-INV-2026-", "laurentian": "LGE-FAC-2026-", "greatlakes": "GLO-INV-2026-"}[t.seller]
     price_mt = case.unit_price or t.unit_price
     commodity = case.commodity or t.commodity
     if case.bushels:
-        mt_per_bu = MT_PER_BUSHEL[commodity]
+        mt_per_bu = MT_PER_BUSHEL[COMMODITIES[commodity]["category"]]
         quantity, unit, price = float(round(case.quantity_mt / mt_per_bu)), "BU", round(price_mt * mt_per_bu, 4)
     else:
         quantity, unit, price = case.quantity_mt, "MT", price_mt
@@ -309,6 +454,7 @@ def invoice_truth(case: Case, t: Trade, seq: int) -> InvoiceTruth:
         quantity=quantity,
         unit=unit,
         unit_price=price,
+        currency=case.currency or "USD",
         total=round(round(quantity * price, 2) + case.total_error, 2),
         incoterm=case.incoterm or t.incoterm,
         place=case.place or t.place,
@@ -323,10 +469,11 @@ def invoice_values(case: Case, t: Trade, inv: InvoiceTruth) -> dict:
     else:
         load, discharge = t.other_port, inv.place
     n = case.numbers
-    bl = fmt_date(inv.bl_date, case.date_style) if inv.bl_date else ""
+    style = case.invoice_date_style or case.date_style
+    bl = fmt_date(inv.bl_date, style) if inv.bl_date else ""
     return {
         "invoice_number": inv.number,
-        "invoice_date": fmt_date(inv.date, case.date_style),
+        "invoice_date": fmt_date(inv.date, style),
         "contract_reference": inv.contract_reference,
         "seller_name": inv.seller_text, "seller_name_upper": inv.seller_text.upper(),
         "seller_address": COMPANIES[t.seller][1],
@@ -343,8 +490,9 @@ def invoice_values(case: Case, t: Trade, inv: InvoiceTruth) -> dict:
         "unit_plural": "bushels" if inv.unit == "BU" else "MT",
         "unit_single": "bushel" if inv.unit == "BU" else "MT",
         "unit_price": fmt_num(inv.unit_price, 4 if inv.unit == "BU" else 2, n),
-        "currency": "USD",
+        "currency": inv.currency,
         "total": fmt_num(inv.total, 2, n),
+        "quantity_basis": WEIGHTS[t.market]["invoice"],
     }
 
 
@@ -352,16 +500,22 @@ def answer_key(case: Case, t: Trade, inv: InvoiceTruth) -> dict:
     checks = {name: "PASS" for name in CHECK_NAMES}
     checks.update(case.expect)
     tags = {"tags": ["scanned", f"scan_{case.scanned}"]} if case.scanned else {}
+    market = {"market": t.market} if t.market != "br" else {}  # no "market" means Brazil
+    # Dates written so that day and month could be swapped must come back empty
+    # (see the Canada profile's prompt notes): never a guess.
+    style = case.invoice_date_style or case.date_style
+    readable = lambda d: None if d is None or is_ambiguous(d, style) else d.isoformat()
     return {
         "case_id": case.case_id,
         "description": case.description,
+        **market,
         **tags,
         "contract": {
             "contract_number": t.contract_number,
             "contract_date": t.contract_date.isoformat(),
             "seller": COMPANIES[t.seller][0],
             "buyer": COMPANIES[t.buyer][0],
-            "commodity": t.commodity,
+            "commodity": COMMODITIES[t.commodity]["category"],
             "quantity": t.quantity_mt,
             "quantity_unit": "MT",
             "quantity_tolerance_percent": t.tolerance,
@@ -374,19 +528,19 @@ def answer_key(case: Case, t: Trade, inv: InvoiceTruth) -> dict:
         },
         "invoice": {
             "invoice_number": inv.number,
-            "invoice_date": inv.date.isoformat(),
+            "invoice_date": readable(inv.date),
             "contract_reference": inv.contract_reference,
             "seller": inv.seller_text,
             "buyer": inv.buyer_text,
-            "commodity": inv.commodity,
+            "commodity": COMMODITIES[inv.commodity]["category"],
             "quantity": inv.quantity,
             "quantity_unit": inv.unit,
             "unit_price": inv.unit_price,
-            "currency": "USD",
+            "currency": inv.currency,
             "total_amount": inv.total,
             "incoterm": inv.incoterm,
             "incoterm_place": inv.place,
-            "bill_of_lading_date": inv.bl_date.isoformat() if inv.bl_date else None,
+            "bill_of_lading_date": readable(inv.bl_date),
         },
         "checks": checks,
     }
@@ -438,16 +592,17 @@ def write_index(cases: list[Case]) -> None:
         "",
         "case_001 and case_002 were made by hand; case_003 onward by `scripts/generate_cases.py`.",
         "",
-        "| Case | Commodity | Contract layout | Invoice layout | Invoice scan | What it tests | Expected non-PASS checks |",
-        "|---|---|---|---|---|---|---|",
-        "| case_001 | soybeans | a | a | – | Clean baseline. | – |",
-        "| case_002 | soybeans | a | a | – | 63,800 MT exceeds the maximum of 63,000 MT. | quantity_within_tolerance: FAIL |",
+        "| Case | Market | Commodity | Contract layout | Invoice layout | Invoice scan | What it tests | Expected non-PASS checks |",
+        "|---|---|---|---|---|---|---|---|",
+        "| case_001 | Brazil | soybeans | a | a | – | Clean baseline. | – |",
+        "| case_002 | Brazil | soybeans | a | a | – | 63,800 MT exceeds the maximum of 63,000 MT. | quantity_within_tolerance: FAIL |",
     ]
     for c in cases:
         t = TRADES[c.trade]
         expected = ", ".join(f"{k}: {v}" for k, v in c.expect.items()) or "–"
         lines.append(
-            f"| {c.case_id} | {t.commodity} | {t.template} | {c.invoice_template} | {c.scanned or '–'} "
+            f"| {c.case_id} | {'Canada' if t.market == 'ca' else 'Brazil'} | {COMMODITIES[t.commodity]['category']} "
+            f"| {t.template} | {c.invoice_template} | {c.scanned or '–'} "
             f"| {c.description} | {expected} |"
         )
     (CASES / "INDEX.md").write_text("\n".join(lines) + "\n", encoding="utf-8")

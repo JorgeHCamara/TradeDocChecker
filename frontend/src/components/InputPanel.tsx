@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { casePdfUrl, listCases, type TestCase } from "../api";
+import { casePdfUrl, listCases, type Market, type TestCase } from "../api";
 
 interface Props {
   busy: boolean;
+  market: Market;
   maxPdfMb?: number;
   onCheckUpload: (contract: File, invoice: File) => void;
   onCheckCase: (caseId: string) => void;
@@ -10,7 +11,7 @@ interface Props {
 
 type Mode = "upload" | "case";
 
-export function InputPanel({ busy, maxPdfMb, onCheckUpload, onCheckCase }: Props) {
+export function InputPanel({ busy, market, maxPdfMb, onCheckUpload, onCheckCase }: Props) {
   const [mode, setMode] = useState<Mode>("case");
   return (
     <section className="card">
@@ -23,22 +24,27 @@ export function InputPanel({ busy, maxPdfMb, onCheckUpload, onCheckCase }: Props
         </button>
       </div>
       {mode === "case" ? (
-        <CasePicker busy={busy} onCheck={onCheckCase} />
+        <CasePicker key={market.id} busy={busy} market={market} onCheck={onCheckCase} />
       ) : (
-        <UploadForm busy={busy} maxPdfMb={maxPdfMb} onCheck={onCheckUpload} />
+        <UploadForm busy={busy} market={market} maxPdfMb={maxPdfMb} onCheck={onCheckUpload} />
       )}
     </section>
   );
 }
 
-function CasePicker({ busy, onCheck }: { busy: boolean; onCheck: (id: string) => void }) {
+function CasePicker(props: { busy: boolean; market: Market; onCheck: (id: string) => void }) {
+  const { busy, market, onCheck } = props;
   const [cases, setCases] = useState<TestCase[]>([]);
-  const [selected, setSelected] = useState("case_002");
+  const [selected, setSelected] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    listCases().then(setCases, (e: Error) => setError(e.message));
-  }, []);
+    listCases(market.id).then((list) => {
+      setCases(list);
+      // Start on the first case with a planted problem: the most telling demo.
+      setSelected((list.find((c) => c.expected_issues > 0) ?? list[0])?.id ?? "");
+    }, (e: Error) => setError(e.message));
+  }, [market.id]);
 
   if (error) return <p className="error">Could not load the test cases: {error}</p>;
   const current = cases.find((c) => c.id === selected);
@@ -46,7 +52,8 @@ function CasePicker({ busy, onCheck }: { busy: boolean; onCheck: (id: string) =>
   return (
     <div className="panel">
       <p className="hint">
-        30 sample trades with known answers. Some are clean; others have a problem planted on purpose.
+        {cases.length} sample {market.name === "Canada" ? "Canadian" : "Brazilian"} trades with known answers. Some are
+        clean; others have a problem planted on purpose.
       </p>
       <label className="field">
         <span>Test case</span>
@@ -75,8 +82,13 @@ function CasePicker({ busy, onCheck }: { busy: boolean; onCheck: (id: string) =>
   );
 }
 
-function UploadForm(props: { busy: boolean; maxPdfMb?: number; onCheck: (contract: File, invoice: File) => void }) {
-  const { busy, maxPdfMb, onCheck } = props;
+function UploadForm(props: {
+  busy: boolean;
+  market: Market;
+  maxPdfMb?: number;
+  onCheck: (contract: File, invoice: File) => void;
+}) {
+  const { busy, market, maxPdfMb, onCheck } = props;
   const [contract, setContract] = useState<File | null>(null);
   const [invoice, setInvoice] = useState<File | null>(null);
 
@@ -84,7 +96,8 @@ function UploadForm(props: { busy: boolean; maxPdfMb?: number; onCheck: (contrac
     <div className="panel">
       <p className="hint">
         Upload a sales contract and the commercial invoice issued under it, as PDFs
-        {maxPdfMb ? ` of up to ${maxPdfMb} MB each` : ""}. Scanned PDFs are read with OCR.
+        {maxPdfMb ? ` of up to ${maxPdfMb} MB each` : ""}. They are checked with the {market.name} rules (
+        {market.commodities.join(", ")}). Scanned PDFs are read with OCR.
       </p>
       <div className="uploads">
         <FileSlot label="Sales contract" file={contract} onChange={setContract} disabled={busy} />

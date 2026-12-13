@@ -30,6 +30,7 @@ import anthropic
 
 from checker.checks import normalize_company, normalize_id, normalize_place
 from checker.extract import DEFAULT_EFFORT, DEFAULT_MODEL, SYSTEM_PROMPT, ExtractionError
+from checker.markets import BRAZIL, DEFAULT_MARKET, MARKETS, MarketProfile, get_market
 from checker.pipeline import check_trade, report_to_dict
 from checker.schemas import ContractExtraction, InvoiceExtraction
 
@@ -45,7 +46,7 @@ QUICK_CASES = ["case_007", "case_011", "case_013", "case_021", "case_023", "case
 # --- Comparing one extracted field with the answer key ----------------------------
 
 
-def field_matches(name: str, expected, actual) -> bool:
+def field_matches(name: str, expected, actual, market: MarketProfile = BRAZIL) -> bool:
     """Is an extracted value correct? Exact for numbers, dates and codes; tolerant
     where two spellings mean the same thing (company names, places, IDs)."""
     if expected is None or actual is None:
@@ -53,7 +54,7 @@ def field_matches(name: str, expected, actual) -> bool:
     if isinstance(expected, (int, float)) and not isinstance(expected, bool):
         return isinstance(actual, (int, float)) and abs(expected - actual) <= 1e-6 * max(1.0, abs(expected))
     if name in ("seller", "buyer"):
-        return normalize_company(actual) == normalize_company(expected)
+        return normalize_company(actual, market.company_forms) == normalize_company(expected, market.company_forms)
     if name == "incoterm_place":
         return normalize_place(actual) == normalize_place(expected)
     if name in ("contract_number", "invoice_number", "contract_reference"):
@@ -72,7 +73,7 @@ def score_case(expected: dict, report: dict) -> dict:
         for name, exp_value in expected[doc].items():
             got = report[doc][name]
             fields_total += 1
-            if not field_matches(name, exp_value, got["value"]):
+            if not field_matches(name, exp_value, got["value"], get_market(expected.get("market"))):
                 wrong_fields.append({"field": f"{doc}.{name}", "expected": exp_value, "got": got["value"]})
             if got["value"] is not None:
                 sources_total += 1
@@ -95,10 +96,17 @@ def score_case(expected: dict, report: dict) -> dict:
     }
 
 
+MARKET_TAGS = {"br": "brazil", "ca": "canada"}
+
+
 def case_tags(case_id: str) -> list[str]:
-    """A case's tags from its answer key; cases without tags are plain text PDFs."""
+    """A case's tags: its market (brazil or canada), plus the tags in its answer
+    key; cases without "scanned" are plain text PDFs."""
     expected = json.loads((CASES_DIR / case_id / "expected.json").read_text(encoding="utf-8"))
-    return expected.get("tags") or ["text_pdf"]
+    tags = list(expected.get("tags", []))
+    if "scanned" not in tags:
+        tags.append("text_pdf")
+    return [MARKET_TAGS[expected.get("market", DEFAULT_MARKET)]] + tags
 
 
 def aggregate(per_case: dict[str, dict], costs: dict[str, float], seconds: dict[str, float]) -> dict:
@@ -253,8 +261,11 @@ def format_scorecard(scores: dict, config: dict) -> str:
 def prompt_version() -> str:
     """A short fingerprint of the prompt and schemas, so every result can be traced
     to exactly what produced it. It changes whenever either one changes."""
-    text = SYSTEM_PROMPT + json.dumps(ContractExtraction.model_json_schema()) + json.dumps(
-        InvoiceExtraction.model_json_schema()
+    text = (
+        SYSTEM_PROMPT
+        + "".join(m.prompt_notes for m in MARKETS.values())
+        + json.dumps(ContractExtraction.model_json_schema())
+        + json.dumps(InvoiceExtraction.model_json_schema())
     )
     return hashlib.sha256(text.encode()).hexdigest()[:10]
 
@@ -270,8 +281,11 @@ def git_commit() -> str:
 
 def run_case(case_id: str, client: anthropic.Anthropic, model: str, effort: str) -> dict:
     case = CASES_DIR / case_id
+    market = json.loads((case / "expected.json").read_text(encoding="utf-8")).get("market", DEFAULT_MARKET)
     try:
-        report = check_trade(case / "contract.pdf", case / "invoice.pdf", client=client, model=model, effort=effort)
+        report = check_trade(
+            case / "contract.pdf", case / "invoice.pdf", client=client, model=model, effort=effort, market=market
+        )
         return {"case_id": case_id, "report": report_to_dict(report), "error": None}
     except anthropic.AuthenticationError:
         raise  # a bad key fails every case: stop the run instead of paying for nothing
@@ -340,7 +354,7 @@ def main() -> int:
     parser.add_argument("--effort", default=DEFAULT_EFFORT, choices=["low", "medium", "high"])
     parser.add_argument("--quick", action="store_true", help=f"only the {len(QUICK_CASES)} hard cases")
     parser.add_argument("--cases", nargs="+", metavar="CASE_ID", help="only these cases")
-    parser.add_argument("--tag", help="only cases with this tag, e.g. scanned or text_pdf")
+    parser.add_argument("--tag", help="only cases with this tag: brazil, canada, scanned, text_pdf...")
     parser.add_argument("--rescore", type=Path, metavar="RUN_DIR", help="score a saved run again (no API calls)")
     parser.add_argument("--workers", type=int, default=3, help="cases run at the same time (default 3)")
     args = parser.parse_args()

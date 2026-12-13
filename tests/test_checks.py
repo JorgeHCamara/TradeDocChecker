@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from checker.checks import normalize_company, normalize_place, run_checks
+from checker.markets import BRAZIL, get_market
 from checker.schemas import ContractExtraction, InvoiceExtraction
 
 CASES_DIR = Path(__file__).parent.parent / "data" / "cases"
@@ -29,8 +30,8 @@ def build(expected: dict, **changes) -> tuple[ContractExtraction, InvoiceExtract
     )
 
 
-def statuses(contract, invoice, unverified=frozenset()) -> dict[str, str]:
-    return {r.name: r.status for r in run_checks(contract, invoice, unverified)}
+def statuses(contract, invoice, unverified=frozenset(), market=BRAZIL) -> dict[str, str]:
+    return {r.name: r.status for r in run_checks(contract, invoice, unverified, market=market)}
 
 
 # --- Every answer key: the checks must give the expected results ---------------
@@ -39,7 +40,8 @@ def statuses(contract, invoice, unverified=frozenset()) -> dict[str, str]:
 @pytest.mark.parametrize("case_dir", CASE_DIRS, ids=lambda p: p.name)
 def test_checks_match_answer_key(case_dir):
     expected = load_expected(case_dir.name)
-    assert statuses(*build(expected)) == expected["checks"]
+    market = get_market(expected.get("market"))  # each case is checked with its own market's rules
+    assert statuses(*build(expected), market=market) == expected["checks"]
 
 
 # --- Quantity tolerance ---------------------------------------------------------

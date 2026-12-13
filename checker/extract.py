@@ -21,6 +21,7 @@ from typing import Literal
 import anthropic
 from pydantic import BaseModel, ValidationError
 
+from checker.markets import BRAZIL, MarketProfile
 from checker.schemas import ContractExtraction, InvoiceExtraction
 
 # Chosen with the eval (README, "Results"): Claude Haiku 5.5 at low effort scored
@@ -86,6 +87,7 @@ def extract(
     client: anthropic.Anthropic | None = None,
     model: str = DEFAULT_MODEL,
     effort: str = DEFAULT_EFFORT,
+    market: MarketProfile = BRAZIL,
 ) -> ExtractionResult:
     """Extract the fields of one document. Raises ExtractionError if the
     response can't be used; API errors (bad key, network) are raised as-is."""
@@ -98,7 +100,7 @@ def extract(
         response = client.beta.messages.parse(
             model=model,
             max_tokens=16000,
-            system=SYSTEM_PROMPT,
+            system=SYSTEM_PROMPT + market.prompt_notes,  # Brazil adds nothing
             messages=[
                 {
                     "role": "user",
@@ -158,10 +160,13 @@ def main() -> int:
     parser.add_argument("doc_type", choices=list(SCHEMAS))
     parser.add_argument("--model", default=DEFAULT_MODEL)
     parser.add_argument("--effort", default=DEFAULT_EFFORT, choices=["low", "medium", "high"])
+    parser.add_argument("--market", default="br", choices=["br", "ca"])
     args = parser.parse_args()
 
     try:
-        result = extract(args.pdf, args.doc_type, model=args.model, effort=args.effort)
+        from checker.markets import get_market
+
+        result = extract(args.pdf, args.doc_type, model=args.model, effort=args.effort, market=get_market(args.market))
     except anthropic.AuthenticationError:
         print("API key rejected. Check ANTHROPIC_API_KEY in your .env file.", file=sys.stderr)
         return 1
